@@ -1,0 +1,773 @@
+---
+title: "Phân loại - Churn"
+author: "Trần Minh Châu"
+date: "2026-03-16"
+output: html_document
+---
+
+# 1. Banking Customer Churn Prediction Dataset
+
+(Tập dữ liệu dự đoán khách hàng rời bỏ dịch vụ ngân hàng)
+
+Bộ dữ liệu này bao gồm thông tin về các khách hàng của một ngân hàng cùng với trạng thái rời bỏ của họ, cho biết liệu khách hàng có tiếp tục sử dụng dịch vụ hay đã rời khỏi ngân hàng. Dữ liệu này có thể được sử dụng để phân tích các yếu tố ảnh hưởng đến hành vi rời bỏ của khách hàng, đồng thời xây dựng các mô hình dự đoán nhằm xác định trước những khách hàng có khả năng rời bỏ ngân hàng.
+
+Đầu tiên ta cần đọc dữ liệu vào R
+
+```{r}
+churn <- read.csv("Churn_Modelling.csv")
+```
+
+```{r}
+str(churn)
+```
+
+Bộ dữ liệu gồm 10,000 quan sát và 11 biến mô tả đặc điểm của khách hàng ngân hàng.
+
+Kiểu dữ liệu các biến
+
+Biến số (numeric/integer) :
+
+-   `CreditScore`
+
+-   `Age`
+
+-   `Tenure`
+
+-   `Balance`
+
+-   `NumOfProducts`
+
+-   `EstimatedSalary`
+
+Tổng là 6 biến
+
+Biến phân loại:
+
+-   `Geography`
+
+-   `Gender`
+
+-   `HasCrCard`
+
+-   `IsActiveMember`
+
+-   `Exited` đây là biến mục tiêu
+
+Tổng là 5 biến
+
+Ta đi kiểm tra kích thước của bộ dữ liệu
+
+```{r}
+dim(churn)
+```
+
+Bộ dữ liệu có 10000 hàng và 14 cột
+
+Tên của 14 cột đó là
+
+```{r}
+names(churn)
+```
+
+**Các biến (Features):**
+
+-   **RowNumber:** Số thứ tự của từng quan sát trong bộ dữ liệu.
+
+-   **CustomerId:** Mã định danh duy nhất của mỗi khách hàng.
+
+-   **Surname:** Họ của khách hàng.
+
+-   **CreditScore:** Điểm tín dụng của khách hàng.
+
+-   **Geography:** Vị trí địa lý của khách hàng (ví dụ: quốc gia hoặc khu vực).
+
+-   **Gender:** Giới tính của khách hàng.
+
+-   **Age:** Tuổi của khách hàng.
+
+-   **Tenure:** Số năm khách hàng đã sử dụng dịch vụ của ngân hàng.
+
+-   **Balance:** Số dư trong tài khoản của khách hàng.
+
+-   **NumOfProducts:** Số lượng sản phẩm ngân hàng mà khách hàng đang sử dụng.
+
+-   **HasCrCard:** Cho biết khách hàng có thẻ tín dụng hay không (biến nhị phân: có/không).
+
+-   **IsActiveMember:** Cho biết khách hàng có phải là thành viên đang hoạt động hay không (biến nhị phân: có/không).
+
+-   **EstimatedSalary:** Mức lương ước tính của khách hàng.
+
+-   **Exited:** Cho biết khách hàng đã rời bỏ ngân hàng hay chưa (biến nhị phân: có/không).
+
+Ta bỏ 3 cột ko cần thiết khi chạy mô hình
+
+```{r}
+churn <- churn[,4:14]
+```
+
+5 biến cần chuyển sang factor
+
+```{r}
+churn$Geography <- as.factor(churn$Geography)
+churn$Gender <- as.factor(churn$Gender)
+churn$HasCrCard <- as.factor(churn$HasCrCard)
+churn$IsActiveMember <- as.factor(churn$IsActiveMember)
+churn$Exited <- as.factor(churn$Exited)
+```
+
+Ta xem thống kê tóm tắt
+
+```{r}
+summary(churn)
+```
+
+Nhìn vào các thống kê tóm tắt của bộ dữ liệu, có thể thấy độ tuổi của khách hàng khá đa dạng. Khoảng 25% khách hàng không có số dư trong tài khoản ngân hàng. Điều này cho thấy một bộ phân khách hàng vẫn duy trì tài khoản nhưng không thực sự sử dụng dịch vụ gửi tiền của ngân hàng. Có 50% khách hàng chỉ sử dụng 1 sản phẩm của ngân hàng, trong khi số lượng sản phẩm tối đa một khách hàng sử dụng là 4. Ngoài ra, khoảng 70.55% khách hàng sở hữu thẻ tín dụng và 51.51% khách hàng là thành viên đang hoạt động của ngân hàng. Tỷ lệ khách hàng rời bỏ dịch vụ ngân hàng chiếm khoảng 20.37% tổng số khách hàng trong bộ dữ liệu, cho thấy phần lớn khách vẫn tiếp tục sử dụng dịch vụ của ngân hàng
+
+Những đặc điểm này cung cấp cái nhìn tổng quan ban đầu về dữ liệu và có thể giúp nhận diện một số yếu tố tiềm năng liên quan đến hành vi rời bỏ của khách hàng.
+
+Để quan sát rõ hơn phân bố của biến mục tiêu, ta trực quan hóa biến **Exited** bằng biểu đồ cột.
+
+```{r}
+library(ggplot2)
+ggplot(churn, aes(x = Exited)) +
+  geom_bar(fill = c("blue","darkred")) +
+  labs(title = "Customer Bank Churn",
+       x = "Exited",
+       y = "Count")
+```
+
+Biểu đồ cho thấy khoảng 80% khách hàng vẫn tiếp tục sử dụng dịch vụ, trong khi khoảng 20% khách hàng rời bỏ ngân hàng, cho thấy sự mất cân bằng giữa hai lớp.
+
+Để xem phân bố độ tuổi ta dùng biểu đồ histogram
+
+```{r}
+ggplot(churn, aes(x = Age)) +
+  geom_histogram(color = "gray", fill = "blue", binwidth = 3) +
+  labs(title = "Distribution of Customer Age",
+       x = "Age",
+       y = "Count")
+mean(churn$Age) # Độ tuổi trung bình của toàn bộ khách hàng
+```
+
+Biểu đồ histogram cho thấy độ tuổi của khách hàng trong bộ dữ liệu phân bố khá tập trung. Phần lớn khách hàng nằm trong khoảng từ khoảng **30 đến 45 tuổi**, trong khi số lượng khách hàng ở độ tuổi quá trẻ hoặc quá cao tương đối ít. Điều này cho thấy nhóm khách hàng trung niên chiếm tỷ trọng lớn trong tập dữ liệu của ngân hàng.
+
+Tuy nhiên, biểu đồ trên chỉ phản ánh phân bố độ tuổi của toàn bộ khách hàng. Để hiểu rõ hơn liệu độ tuổi có liên quan đến hành vi rời bỏ ngân hàng hay không, ta tiếp tục xem xét mối quan hệ giữa **Age** và biến mục tiêu **Exited**.
+
+```{r}
+ggplot(churn, aes(x = Exited, y = Age, fill = Exited)) +
+  geom_boxplot() +
+  labs(title = "Customer Age by Churn Status",
+       x = "Exited",
+       y = "Age")
+```
+
+Biểu đồ boxplot cho thấy sự khác biệt rõ rệt về độ tuổi giữa hai nhóm khách hàng. Nhóm khách hàng rời bỏ ngân hàng có độ tuổi trung vị cao hơn đáng kể so với nhóm khách hàng tiếp tục sử dụng dịch vụ. Điều này cho thấy độ tuổi có thể là một yếu tố quan trọng ảnh hưởng đến hành vi churn, khi khách hàng lớn tuổi có xu hướng rời bỏ ngân hàng nhiều hơn.
+
+```{r}
+ggplot(churn, aes(x = Exited, y = Balance, fill = Exited)) +
+  geom_boxplot() +
+  labs(title = "Account Balance by Churn Status",
+       x = "Exited",
+       y = "Balance")
+```
+
+Biểu đồ boxplot cho thấy sự khác biệt về số dư tài khoản giữa hai nhóm khách hàng. Nhóm khách hàng rời bỏ ngân hàng có xu hướng sở hữu số dư cao hơn so với nhóm khách hàng ở lại. Đáng chú ý, một tỷ lệ đáng kể khách hàng không rời bỏ ngân hàng có số dư bằng 0, cho thấy họ có thể duy trì tài khoản nhưng không sử dụng thường xuyên. Điều này gợi ý rằng những khách hàng có giá trị tài chính cao có thể dễ dàng chuyển đổi sang các tổ chức khác, dẫn đến nguy cơ churn cao hơn.
+
+```{r}
+ggplot(churn, aes(x = IsActiveMember, fill = Exited)) +
+  geom_bar(position = "fill") +
+  labs(title = "Active Membership vs Churn",
+       x = "IsActiveMember",
+       y = "Proportion")
+```
+
+Biểu đồ cho thấy mối quan hệ rõ rệt giữa trạng thái hoạt động và hành vi rời bỏ của khách hàng. Cụ thể, nhóm khách hàng không hoạt động có tỷ lệ churn cao hơn đáng kể so với nhóm khách hàng đang hoạt động. Điều này cho thấy mức độ sử dụng dịch vụ đóng vai trò quan trọng trong việc giữ chân khách hàng. Những khách hàng ít tương tác với ngân hàng có xu hướng dễ rời bỏ hơn, trong khi khách hàng hoạt động thường xuyên có khả năng duy trì mối quan hệ lâu dài hơn.
+
+Xem sự tương quan giữa các biến với nhau với ma trận phân tán
+
+```{r}
+pairs(churn)
+```
+
+Từ ma trận scatter plot có thể thấy không có mối quan hệ tuyến tính rõ ràng giữa các biến trong bộ dữ liệu. Điều này cho thấy các đặc trưng trong bộ dữ liệu tương đối độc lập và nhiều biến có bản chất rời rạc.
+
+Tính ma trận tương quan giữa các biến số (numeric)
+
+`is.numeric(x)` kiểm tra **biến có phải kiểu số hay không**.
+
+`sapply(churn, is.numeric)` sẽ:
+
+-   áp dụng `is.numeric` cho **từng cột**
+
+-   trả về **vector TRUE/FALSE**
+
+`churn[, sapply(churn, is.numeric)]` : Đây là **chọn các cột numeric trong dataframe**.
+
+Hàm `cor()` dùng để **tính hệ số tương quan Pearson** giữa các biến số.
+
+```{r}
+numeric_data <- churn[, sapply(churn, is.numeric)]
+cor(numeric_data)
+```
+
+```{r}
+library(corrplot)
+corrplot(cor(numeric_data))
+```
+
+Ma trận tương quan giữa các biến số cho thấy phần lớn các hệ số tương quan đều rất nhỏ và gần 0, cho thấy không tồn tại mối quan hệ tuyến tính mạnh giữa các biến trong bộ dữ liệu. Điều này cũng cho thấy hiện tượng đa cộng tuyến không đáng kể. Mối quan hệ đáng chú ý nhất là giữa Balance và NumOfProducts với hệ số tương quan khoảng -0.30, tuy nhiên mức độ này vẫn chỉ ở mức yếu đến trung bình.
+
+```{r}
+attach(churn)
+```
+
+# 2. Logistic Regression
+
+Đầu tiên, tập dữ liệu được chia thành hai phần gồm tập huấn luyện và tập kiểm tra theo tỷ lệ 75/25 nhằm phục vụ cho việc xây dựng và đánh giá mô hình.
+
+```{r}
+library(caret)
+# Cố định kết quả
+set.seed(123)
+# Tạo index chia dữ liệu với tỷ lệ 75/25
+trainIndex <- createDataPartition(Exited, p = 0.75, list = FALSE)
+# Tách dữ liệu thành 2 tập dựa trên index vừa tạo
+churn.train <- churn[trainIndex, ]
+churn.test  <- churn[-trainIndex, ]
+# Kiểm tra số lượng dòng xem đã chia đúng chưa
+nrow(churn.train)
+nrow(churn.test)
+```
+
+Ta kiểm tra tên các biến
+
+```{r}
+names(churn)
+```
+
+Tuy nhiên, qua phân tích ban đầu, dữ liệu cho thấy sự mất cân bằng giữa hai lớp, trong đó số lượng khách hàng không rời bỏ chiếm tỷ lệ lớn hơn đáng kể so với khách hàng rời bỏ. Sự mất cân bằng này có thể khiến mô hình thiên lệch về lớp đa số và làm giảm khả năng phát hiện khách hàng rời bỏ. Do đó, trong bài này, kỹ thuật SMOTE được áp dụng trên tập huấn luyện nhằm cân bằng dữ liệu và cải thiện hiệu năng phân loại.
+
+```{r}
+# Gọi thư viện ra
+library(smotefamily)
+
+# tách Exited riêng và các biến còn lại riêng
+train_x <- churn.train[, names(churn.train) != "Exited"] 
+train_y <- churn.train$Exited
+
+# convert tất cả sang numeric (one-hot encoding) - Bước này bạn làm rất xuất sắc!
+train_x <- model.matrix(~ . -1, data = train_x)
+
+# áp dụng SMOTE 
+smote_data <- SMOTE(as.data.frame(train_x), train_y, K = 5)
+
+# lấy lại data
+train_smote <- smote_data$data
+
+# đổi tên cột target
+names(train_smote)[ncol(train_smote)] <- "Exited"
+
+# chuyển lại thành factor
+train_smote$Exited <- as.factor(train_smote$Exited)
+
+# kiểm tra
+table(train_smote$Exited)
+```
+
+Ta thấy dữ liệu đã được cân bằng
+
+Áp dụng SMOTE cho tập test
+
+```{r}
+test_x <- churn.test[, names(churn.test) != "Exited"]
+test_y <- churn.test$Exited
+
+# Ép kiểu One-hot Encoding 
+test_x_encoded <- model.matrix(~ . -1, data = test_x)
+test_x_encoded <- as.data.frame(test_x_encoded)
+```
+
+Mô hình hồi quy logistic
+
+```{r}
+glm.churn <- glm(Exited ~ .,
+               data = train_smote,
+               family = binomial)
+summary(glm.churn)
+```
+
+Sau khi gọi hàm glm() dự đoán sự rời bỏ của khách hàng với các biến quan sát như trên, huấn luyện dữ liệu với tập train với biến nhị phân ta rút ra được những kết luận như sau:
+
+1.  Dựa vào p_vlue ta có thể thấy:
+
+-   6 biến có ý nghĩa thống kê là: `CreditScore*` , `GeographyGermany***` , `GenderMale***` , `Age***`, `Balance***`, `IsActiveMember1***`
+
+-   5 biến KHÔNG có ý nghĩa thống kê là: `GeographySpain` , `Tenure` , `NumOfProducts` , `HasCrCard1` , `EstimatedSalary`
+
+2.  Dựa vào hệ số (Estimate)
+
+    Những biến mang hệ số dương
+
+    -   `GeographyGermany***` : Khách ở Đức dễ exited hơn so với ở Pháp và Tây Ba Nha
+
+    -   `Age***` : Càng lớn tuổi thì càng dễ exited
+
+    -   `Balance***`: Số dư cao dễ exited hơn
+
+    Những biến số mang hệ số âm
+
+    -   `CreditScore*` : Điểm tín dụng cao thì ít exited hơn
+    -   `GenderMale***` : Nam ít exited hơn nữ
+    -   `IsActiveMember1***` : Người active thường ít exit hơn rõ rệt, đây là biến mạnh nhất.
+
+3.  Những biến còn lại mang ý nghĩa thống kê ko cao ta có thể xem xét loại bỏ nó
+
+4.  Đánh giá tổng thể:
+
+    Sai số khi mô hình rỗng là: 7583.5
+
+    Sai số khi thêm 11 biến vào mô hình: 6409.7
+
+    Giảm khá nhiều cho thấy mô hình fit tốt hơn đoán bừa
+
+Từ đây ta có thể rút gọn mô hình còn 6 biến có ý nghĩa thống kê
+
+```{r}
+glm.reduced.churn <- glm(Exited ~ CreditScore + GeographyGermany + 
+                                  GenderMale + Age + Balance + IsActiveMember1, 
+                         data = train_smote, 
+                         family = binomial)
+
+summary(glm.reduced.churn)
+```
+
+Cơ bản là các hệ số giống bên trên nhưng chỉ số AIC đã giảm từ 11820 xuống còn 11814 chứng tỏ mô hình mới tốt hơn và gọn gàng hơn
+
+Giờ ta đi dự đoán xác suất
+
+```{r}
+glm.probs <- predict(glm.reduced.churn, newdata = test_x_encoded, type = "response")
+```
+
+Tạo vector dự đoán
+
+```{r}
+glm.pred <- rep(0, nrow(test_x_encoded))
+```
+
+Nếu xác suất \> 0.5 → churn
+
+```{r}
+glm.pred[glm.probs > 0.5] <- 1
+```
+
+**Confusion matrix**
+
+```{r}
+table_lr<-table(glm.pred, test_y)
+table_lr
+```
+
+Giờ ta xây dựng hàm tính các chỉ số đánh giá
+
+```{r}
+calc_metrics <- function(cm) {
+  # Cấu trúc chuẩn: 
+  # Dòng: Thực tế (True)
+  # Cột: Dự đoán (Predicted)
+  
+  TN <- cm[1, 1]
+  FN <- cm[1, 2]  
+  FP <- cm[2, 1]  
+  TP <- cm[2, 2]
+  
+  # Tính toán chỉ số đánh giá (Tránh lỗi chia cho 0)
+  accuracy <- (TP + TN) / sum(cm)
+  precision <- ifelse((TP + FP) == 0, 0, TP / (TP + FP))
+  sensitivity <- ifelse((TP + FN) == 0, 0, TP / (TP + FN))
+  specificity <- ifelse((TN + FP) == 0, 0, TN / (TN + FP))
+  f1 <- ifelse((precision + sensitivity) == 0, 0, 2 * precision * sensitivity / (precision + sensitivity))
+  
+  metrics <- c(Accuracy = accuracy, 
+               Precision = precision,
+               Sensitivity = sensitivity, 
+               Specificity = specificity, 
+               F1_Score = f1)
+               
+  return(round(metrics, 4))
+}
+```
+
+Tính các chỉ số đánh giá
+
+```{r}
+ket_qua_lr <- calc_metrics(table_lr)
+
+print("Các chỉ số đánh giá cho phương pháp Hồi quy Logistic:")
+print(ket_qua_lr)
+```
+
+# 3. Linear Discriminant Analysis
+
+Đầu tiên cần gọi thư viện MASS để gọi hàm lda()
+
+```{r}
+library(MASS)
+```
+
+```{r}
+lda.churn <- lda(Exited ~ CreditScore + GeographyGermany + 
+                                  GenderMale + Age + Balance + IsActiveMember1,
+                         data = train_smote)
+lda.churn
+```
+
+Sau khi gọi hàm lda để dự đoán sự rời bỏ của khách hàng với tập train ta được các chỉ số:
+
+1.  **Xác suất tiên nghiệm** là tỷ lệ sau khi áp dụng SMOTE
+
+2.  **Kỳ vọng có điều kiện theo từng lớp:** Ta so sánh kì vọng giữa các lớp theo từng biến
+
+    -   `CreaditScore`: Chênh lệch ko đáng kể giữa 2 lớp cho thấy biến này ko ảnh hưởng nhiều đến kết quả.
+    -   `GeographyGermany` : Tỷ lệ khách hàng rời bỏ tại Đức cao gấp đôi so vs nhóm ko rời bỏ. Đây có thể là biến quan trọng.
+    -   `GeographySpain` : Chênh lệch ko đáng kể giữa 2 lớp cho thấy biến này ko ảnh hưởng nhiều đến kết quả.
+    -   `GenderMale` : Khách nam có xu hướng ít rời bỏ hơn.
+    -   `Age` : Khách hàng lớn tuổi có xu hướng rời bỏ cao hơn.
+    -   `Balance`: Khách có số dư cao hơn lại có xu hướng rời bỏ nhiều hơn.
+    -   `IsActiveMember`: Chênh lệch khá lớn cho thấy khách hàng ko hoạt động có khả năng rời bỏ cao hơn đáng kể. Đây có thể là biến quan trọng nhất vì chênh lệch nhiều nhất.
+
+    Tóm lại, phân tích kỳ vọng có điều kiện theo từng lớp cho thấy các biến `IsActiveMember`**,** `GeographyGermany` và `Age` có ảnh hưởng rõ rệt đến khả năng rời bỏ của khách hàng. Trong đó, mức độ hoạt động của khách hàng là yếu tố quan trọng nhất khi khách hàng không hoạt động có xu hướng rời bỏ cao hơn đáng kể.
+
+    Ngược lại, các biến như `CreditScore` và `GeographySpain` không thể hiện sự khác biệt đáng kể giữa hai nhóm, do đó ảnh hưởng đến kết quả phân loại là không lớn.
+
+3.  **Hệ số phân biệt tuyến tính (LD1):** Các hệ số của hàm phân biệt tuyến tính (LD1) cho thấy mức độ và chiều ảnh hưởng của từng biến đến khả năng phân loại khách hàng rời bỏ:
+
+    -   `IsActiveMember` có hệ số âm lớn nhất về trị tuyệt đối, cho thấy khách hàng đang hoạt động có xu hướng ít rời bỏ hơn rõ rệt. Đây là biến có ảnh hưởng mạnh nhất trong mô hình.
+    -   `GeographyGermany` có hệ số dương lớn, cho thấy khách hàng đến từ Germany có khả năng rời bỏ cao hơn so với các khu vực khác.
+    -   `Age` mang dấu dương, cho thấy khách hàng lớn tuổi có xu hướng rời bỏ nhiều hơn.
+    -   `GenderMale` có hệ số âm, cho thấy khách hàng nam có xu hướng ít rời bỏ hơn so với nữ.
+    -   Các biến `CreditScore` và `Balance` có hệ số rất nhỏ, cho thấy mức độ ảnh hưởng đến khả năng phân loại là không đáng kể.
+    -   `GeographySpain` (+0.048) có ảnh hưởng yếu và không tạo ra sự khác biệt rõ ràng giữa hai nhóm.
+
+    Tóm lại, các hệ số của mô hình LDA cho thấy mức độ hoạt động của khách hàng, khu vực địa lý (đặc biệt là Germany) và độ tuổi là những yếu tố quan trọng nhất trong việc phân loại khách hàng rời bỏ, trong khi các biến còn lại có ảnh hưởng hạn chế.
+
+**Kết luận:** Từ phân tích giá trị trung bình theo từng nhóm và hệ số của mô hình LDA, có thể thấy các biến `IsActiveMember`, `GeographyGermany` và `Age` là những yếu tố có ảnh hưởng mạnh và nhất quán đến khả năng rời bỏ của khách hàng. Cụ thể, khách hàng không hoạt động, lớn tuổi và thuộc khu vực Germany có xu hướng rời bỏ cao hơn rõ rệt.
+
+Ngoài ra, biến `Gender` cũng có ảnh hưởng ở mức trung bình khi khách hàng nữ có xu hướng rời bỏ nhiều hơn nam. Biến `Balance` có ảnh hưởng nhưng không thực sự mạnh, trong khi `CreditScore` và `GeographySpain` hầu như không tạo ra sự khác biệt đáng kể giữa hai nhóm khách hàng.
+
+Nhìn chung, kết quả từ hai phương pháp phân tích là nhất quán, cho thấy các yếu tố về hành vi (mức độ hoạt động), nhân khẩu học (tuổi) và địa lý đóng vai trò quan trọng trong việc dự báo khả năng rời bỏ.
+
+```{r}
+plot(lda.churn)
+```
+
+Phần lớn các quan sát của nhóm 0 tập trung ở vùng giá trị âm, trong khi nhóm 1 tập trung ở vùng giá trị dương, cho thấy điểm phân tách tự nhiên giữa hai nhóm nằm gần 0. Tuy nhiên, mật độ của cả hai nhóm đều đạt giá trị cao trong vùng lân cận 0, tạo ra một khu vực chồng lấn lớn – đây chính là vùng mà mô hình dễ xảy ra sai phân loại nhất.
+
+```{r}
+lda.pred <- predict(lda.churn, test_x_encoded)
+names(lda.pred)
+```
+
+Hàm predict() dự báo mô hình đã được train (lda.fit) và bắt nó chạy trên tập dữ liệu test. Kết quả được lưu vào biến lda.pred. Và nó trả về một list bao gồm:
+
+-   class **(Nhãn phân loại)**: Là kết quả dự đoán cuối cùng của mô hình cho từng quan sát (ví dụ: “1” hoặc “0”). R quyết định nhãn này dựa trên nguyên lý **MAP (Maximum A Posteriori)**, tức là quan sát sẽ được gán vào lớp có xác suất hậu nghiệm lớn hơn.
+-   posterior **(Ma trận xác suất hậu nghiệm):** Là một ma trận gồm 2 cột (tương ứng với 2 lớp), chứa xác suất mỗi quan sát thuộc về từng lớp. Tổng xác suất trên mỗi hàng luôn bằng 1.
+-   `x` **(Giá trị discriminant – LD1):** Chứa giá trị của tổ hợp tuyến tính các biến đầu vào (linear discriminant scores) cho từng quan sát. Đây chính là giá trị dùng để biểu diễn trên trục ngang của biểu đồ LDA trước đó. Giá trị âm thì nghiêng về lớp "0", giá trị dương thì nghiêng về lớp "1".
+
+Kết quả từ hàm `predict()` không chỉ cung cấp nhãn phân loại mà còn cho biết xác suất thuộc từng lớp và giá trị discriminant, giúp hiểu rõ hơn về mức độ chắc chắn cũng như cơ chế phân loại của mô hình LDA.
+
+Giờ đối chiếu với đáp án thực tế và lập ma trận nhầm lẫn bằng hàm `table()`
+
+```{r}
+table_lda<-table(lda.pred$class, test_y)
+table_lda
+```
+
+Tính các chỉ số đánh giá
+
+```{r}
+ket_qua_lda <- calc_metrics(table_lda)
+
+print("Các chỉ số đánh giá cho phương pháp LDA:")
+print(ket_qua_lda)
+```
+
+> Mặc dù Linear Discriminant Analysis (LDA) là một phương pháp phân loại dựa trên lý thuyết Bayes và có khả năng phân tách dữ liệu tốt, tuy nhiên khả năng phát hiện khách hàng rời bỏ vẫn còn hạn chế, thể hiện qua chỉ số Sensitivity chưa cao. Điều này cho thấy mô hình vẫn bỏ sót một lượng đáng kể khách hàng churn. Ngược lại, mô hình nhận diện khá tốt nhóm khách hàng không rời bỏ, cho thấy xu hướng thiên lệch về phía dự đoán “không churn”. Trong bối cảnh bài toán churn, khi mục tiêu chính là phát hiện sớm khách hàng có nguy cơ rời bỏ, mô hình này vẫn chưa thực sự hiệu quả.
+>
+> Vì vậy, bước tiếp theo sẽ chuyển sang áp dụng mô hình Quadratic Discriminant Analysis (QDA). Khác với LDA, QDA không giả định phương sai giữa các lớp là như nhau mà cho phép mỗi lớp có ma trận hiệp phương sai riêng, giúp mô hình linh hoạt hơn trong việc mô tả dữ liệu và kỳ vọng cải thiện khả năng dự đoán khách hàng rời bỏ.
+
+# 4. Quadratic Discriminant Analysis
+
+```{r}
+qda.churn <- qda(Exited ~ CreditScore + GeographyGermany + 
+                                  GenderMale + Age + Balance + IsActiveMember1,
+                         data = train_smote)
+qda.churn
+```
+
+**Xác suất tiên nghiệm** như LDA
+
+**Trung bình theo từng lớp:** Từ số liệu trên ta thấy khách hàng rời bỏ:
+
+-   Thường lớn tuổi hơn
+
+-   Có số dư tài khoản cao hơn
+
+-   Ít active hơn
+
+-   Tỷ lệ ở Germany cao hơn rõ rệt
+
+-   Tỷ lệ nam thấp hơn
+
+Dự đoán với tập test
+
+```{r}
+pred.qda.churn<-predict(qda.churn,test_x_encoded)
+names(pred.qda.churn)
+```
+
+Vẫn là hàm predict() và trả về 1 list bao gồm nhãn phân loại, ma trận xác suất hậu nghiệm, và giá trị LD1
+
+Nhưng ta sẽ chỉ quan tâm kết quả cuối cùng là nhãn phân loại
+
+```{r}
+pred.qda.churn$class
+```
+
+Ma trận nhầm lẫn
+
+```{r}
+table_qda<-table(pred.qda.churn$class, test_y)
+table_qda
+```
+
+```{r}
+ket_qua_qda <- calc_metrics(table_qda)
+
+print("Các chỉ số đánh giá cho phương pháp QDA:")
+print(ket_qua_qda)
+```
+
+# **5. K-Nearest Neighbors**
+
+Bây giờ ta sẽ thực hiện phương pháp KNN bằng hàm `knn()`, hàm này thuộc thư viện `class` cần gọi thư viện class
+
+```{r}
+library(class)
+```
+
+Chuẩn hóa dữ liệu để tranh tình trạng biến có giá trị lớn chi phối hoàn toàn biến có giá trị nhỏ
+
+```{r}
+# Tách tập X và Y của train_smote
+train_x_smote <- train_smote[, names(train_smote) != "Exited"]
+train_y_smote <- train_smote$Exited
+
+#Chuẩn hóa dữ liệu
+# Vì train_x_smote và test_x_encoded hiện tại 100% đều là số, 
+# ta có thể áp dụng hàm scale() trực tiếp lên toàn bộ bảng.
+train_x_scaled <- scale(train_x_smote)
+test_x_scaled <- scale(test_x_encoded)
+```
+
+```{r}
+set.seed(1)
+```
+
+Chạy mô hình KNN với
+
+```{r}
+# Các giá trị K 
+k_values <- c(1, 3, 5, 7, 9, 11, 13, 15)
+
+# Cố định seed
+set.seed(123)
+
+# Chạy vòng lặp
+for (k_val in k_values) {
+  
+  # 1. Chạy mô hình KNN với K hiện tại
+  knn.pred <- knn(train = train_x_scaled, 
+                  test = test_x_scaled, 
+                  cl = train_y_smote, 
+                  k = k_val, 
+                  prob = TRUE)
+  
+  # 2. Tạo ma trận nhầm lẫn (Confusion Matrix)
+  table_knn <- table(Thực_tế = test_y, Dự_đoán = knn.pred)
+  
+  # 3. Dùng hàm calc_metrics của bạn để tính 5 chỉ số
+  ket_qua_knn <- calc_metrics(table_knn)
+  
+  # 4. In kết quả ra màn hình cho dễ nhìn
+  print(paste("=== KẾT QUẢ ĐÁNH GIÁ KNN VỚI K =", k_val, "==="))
+  print(ket_qua_knn)
+  cat("\n--------------------------------------------------\n\n")
+}
+```
+
+# 6. So sánh các phương pháp phân loại
+
+## Bảng tổng hợp các chỉ số đánh giá
+
+```{r}
+results_all <- rbind(
+  Logistic = calc_metrics(table_lr),
+  LDA      = calc_metrics(table_lda),
+  QDA      = calc_metrics(table_qda)
+)
+
+k_values <- seq(1, 15, by = 2) 
+
+set.seed(123)
+
+for (k_val in k_values) {
+  
+  # Chạy mô hình KNN
+  knn.pred <- knn(train = train_x_scaled, 
+                  test = test_x_scaled, 
+                  cl = train_y_smote, 
+                  k = k_val)
+  
+  # Tạo ma trận nhầm lẫn
+  table_knn <- table(Thực_tế = test_y, Dự_đoán = knn.pred)
+  
+  # Tính 5 chỉ số bằng hàm của bạn
+  ket_qua_knn <- calc_metrics(table_knn)
+  
+  # NỐI TRỰC TIẾP dòng kết quả này xuống dưới cùng của bảng results_all
+  results_all <- rbind(results_all, ket_qua_knn)
+  
+  # Cập nhật lại tên của cái dòng vừa nối vào (ví dụ thành "KNN_k1", "KNN_k3"...)
+  rownames(results_all)[nrow(results_all)] <- paste0("KNN_k", k_val)
+}
+
+
+print("=== BẢNG TỔNG HỢP SO SÁNH TẤT CẢ CÁC MÔ HÌNH ===")
+round(results_all, 4)
+```
+
+## Diễn giải các chỉ số đánh giá
+
+1.  **Accuracy:** phản ánh tỷ lệ dự đoán đúng trên toàn bộ dữ liệu. Tuy nhiên, do dữ liệu bị mất cân bằng (số lượng khách hàng không rời bỏ chiếm tỷ lệ lớn), chỉ số này không phản ánh đầy đủ hiệu quả của mô hình trong việc phát hiện khách hàng rời bỏ.
+
+2.  **Precision**: Tỷ lệ khách hàng thật sự rời bỏ trong số những khách hàng được mô hình dự đoán là rời bỏ.
+
+3.  **Sensitivity:** Tỷ lệ phát hiện khách hàng rời bỏ trong những khách hàng thật sự rời bỏ. Đây là chỉ số đặc biệt quan trọng trong bài toán churn vì việc bỏ sót khách hàng rời bỏ có thể gây tổn thất lớn.
+
+4.  **Specificity:** Tỷ lệ phát hiện khách hàng không rời bỏ trong những khách hàng thật sự không rời bỏ.
+
+5.  **F1-score** là trung bình điều hòa giữa Precision và Sensitivity, giúp đánh giá sự cân bằng giữa khả năng phát hiện và độ chính xác của dự đoán.
+
+Trong bối cảnh bài toán churn, chỉ số Sensitivity được ưu tiên hơn do mục tiêu chính là phát hiện tối đa các khách hàng có nguy cơ rời bỏ.
+
+## Nhận xét tổng quan
+
+Kết quả thực nghiệm cho thấy sự khác biệt rõ rệt giữa các mô hình phân loại khi áp dụng vào bài toán dự đoán khách hàng rời bỏ.
+
+Trước hết, các mô hình tuyến tính như Logistic Regression, LDA và QDA đạt độ chính xác ở mức trung bình (khoảng 75–77%). Trong đó, QDA cho kết quả tốt hơn hai mô hình còn lại với Accuracy đạt 0.7695 và F1-score đạt 0.5043. Tuy nhiên, các mô hình này có Precision tương đối thấp (khoảng 0.42–0.45), cho thấy khả năng dự đoán đúng khách hàng rời bỏ chưa cao.
+
+Đối với nhóm mô hình KNN, kết quả cho thấy hiệu năng được cải thiện rõ rệt khi thay đổi số lượng láng giềng K. Khi K tăng, độ chính xác và F1-score có xu hướng tăng và đạt giá trị cao nhất tại K = 13. Cụ thể, mô hình KNN với K = 13 đạt Accuracy = 0.8095, Precision = 0.6110, Sensitivity = 0.5280 và F1-score = 0.5665 đây là các giá trị cao nhất trong tất cả các mô hình được xét.
+
+Ngoài ra, KNN cũng thể hiện sự cân bằng tốt hơn giữa Precision và Recall so với các mô hình tuyến tính, cho thấy khả năng vừa phát hiện khách hàng rời bỏ vừa hạn chế dự đoán sai.
+
+## Phân tích đường cong ROC và chỉ số AUC
+
+Để đánh giá toàn diện hơn khả năng phân loại của các mô hình, ngoài các chỉ số từ confusion matrix, ta sử dụng thêm đường cong ROC (Receiver Operating Characteristic) và chỉ số AUC (Area Under the Curve).
+
+Đường cong ROC thể hiện mối quan hệ giữa:
+
+-   True Positive Rate (Sensitivity)
+
+-   False Positive Rate (1 − Specificity)
+
+khi thay đổi ngưỡng phân loại của mô hình.
+
+Chỉ số AUC đo lường diện tích dưới đường cong ROC, phản ánh khả năng phân biệt giữa hai lớp (rời bỏ và không rời bỏ):
+
+-   AUC ≈ 0.5: mô hình không có khả năng phân biệt
+
+-   0.7 ≤ AUC \< 0.8: mô hình ở mức khá
+
+-   0.8 ≤ AUC \< 0.9: mô hình tốt
+
+-   AUC ≥ 0.9: mô hình rất tốt
+
+#### So sánh ROC giữa các mô hình
+
+Hình dưới đây biểu diễn đường cong ROC của các mô hình Logistic Regression, LDA, QDA và KNN.
+
+Đầu tiên lấy xác suất cho KNN (K=13) vì KNN ko có xác suất
+
+```{r}
+set.seed(123)
+knn.pred13 <- knn(train = train_x_scaled, 
+                  test = test_x_scaled, 
+                  cl = train_y_smote, 
+                  k = 13, 
+                  prob = TRUE)
+
+prob_raw13 <- attr(knn.pred13, "prob")
+prob_knn13 <- ifelse(knn.pred13 == "1", prob_raw13, 1 - prob_raw13)
+
+```
+
+Tiếp theo là lấy xác suất của lớp thứ 2 của LDA và QDA
+
+```{r}
+# LDA
+prob_lda <- lda.pred$posterior[,2]
+
+# QDA
+prob_qda <- pred.qda.churn$posterior[,2]
+
+```
+
+Gọi thư viện để vẽ ROC
+
+```{r}
+library(ggplot2)
+library(pROC)
+```
+
+```{r}
+roc_lr   <- roc(test_y, glm.probs)
+roc_lda  <- roc(test_y, prob_lda)
+roc_qda  <- roc(test_y, prob_qda)
+roc_knn13 <- roc(test_y, prob_knn13)
+```
+
+Vẽ ROC cho từng mô hình
+
+```{r}
+# 1. Gom 4 object ROC vào danh sách
+roc_list <- list(roc_lr, roc_lda, roc_qda, roc_knn13)
+
+# 2. Đặt tên hiển thị kèm chỉ số AUC tương ứng
+names(roc_list) <- c(
+  paste0("Logistic Regression\nAUC = ", round(auc(roc_lr), 3)),
+  paste0("LDA\nAUC = ", round(auc(roc_lda), 3)),
+  paste0("QDA\nAUC = ", round(auc(roc_qda), 3)),
+  paste0("KNN (K=13)\nAUC = ", round(auc(roc_knn13), 3))
+)
+
+# 3. Vẽ biểu đồ dạng lưới
+roc_plot_grid <- ggroc(roc_list, legacy.axes = TRUE, linewidth = 1) +
+  facet_wrap(~name, ncol = 4) + # Dàn thành 1 hàng, 4 cột
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
+  theme_bw() + 
+  labs(title = "So sánh đường cong ROC giữa các mô hình (K=13)",
+       x = "False Positive Rate (1 - Specificity)",
+       y = "True Positive Rate (Sensitivity)") +
+  theme(
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
+    legend.position = "none", # Tên mô hình đã nằm ở phần strip của facet
+    strip.background = element_rect(fill = "lightblue"), # Màu nền tiêu đề ô
+    strip.text = element_text(face = "bold", size = 10)
+  )
+
+# 4. Hiển thị biểu đồ
+print(roc_plot_grid)
+```
+
+Dựa trên kết quả thực nghiệm, mô hình **KNN với** $K=13$ là phương pháp tối ưu nhất trong bài toán này khi sở hữu chỉ số **AUC (**$0.806$) cao hơn đáng kể so với QDA ($0.764$), LDA ($0.761$) và Logistic Regression ($0.761$). Quan sát biểu đồ ROC, đường cong của KNN tiệm cận về góc trên bên trái nhất, minh chứng cho khả năng phân loại chính xác và ổn định giữa nhóm khách hàng ở lại và rời bỏ. Do đó, KNN ($K=13$) được lựa chọn làm mô hình chốt để đưa ra các dự báo và khuyến nghị thực tiễn cho doanh nghiệp.
